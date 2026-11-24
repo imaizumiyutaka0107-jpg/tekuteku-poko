@@ -2,7 +2,7 @@
 // Plays the same with a finger (buttons or gestures on the board), a mouse, or a keyboard.
 import { W, H, waterTop, makeGame, update, move, rotate, hardDrop, setSoft, takeEvents, starsGot, crushGap, canRevive, revive } from './game.js';
 import { initAds, rewardedReady, showRewarded, betweenStages } from './ads.js';
-import { PORTAL, ON_CRAZYGAMES, initPortal, setPlaying, happytime } from './portal.js';
+import { PORTAL, ON_CRAZYGAMES, initPortal, setPlaying, happytime, storeGet, storeSet } from './portal.js';
 import { getStage, climbOf } from './stages.js';
 import { weekOf, weekStart, weekEnd, weeklyStage, weeklyBlocks } from './gen/weekly.js';
 import { CELL, drawBoard, drawPiecePreview, drawPoko, themeOf, scenery } from './draw.js';
@@ -10,8 +10,8 @@ import { t, detectLang, setCurrentLang, getCurrentLang, LANGS } from './i18n.js'
 
 // ---------- Saved progress and settings ----------
 const KEY = 'poko-path:v1';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const save = (patch) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...patch })); } catch { /* ignore */ } };
+const load = () => { try { return JSON.parse(storeGet(KEY)) || {}; } catch { return {}; } };
+const save = (patch) => { try { storeSet(KEY, JSON.stringify({ ...load(), ...patch })); } catch { /* ignore */ } };
 const bestStars = () => load().stars || {}; // stage number → most stars on a clear
 const unlocked = () => Math.max(1, ...Object.keys(bestStars()).map((n) => Number(n) + 1));
 // Trial mode: every stage open (to try the tall stages straight away); clears aren't saved.
@@ -39,7 +39,8 @@ const totalStars = () => Object.values(bestStars()).reduce((a, b) => a + b, 0);
 setCurrentLang(detectLang(load().lang));
 document.documentElement.lang = getCurrentLang();
 const app = document.getElementById('app');
-initPortal();
+// On a game site, its SDK first: on CrazyGames the saved progress lives in its data module.
+await initPortal();
 
 // ---------- Running as the phone app (Capacitor) or in a browser ----------
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();

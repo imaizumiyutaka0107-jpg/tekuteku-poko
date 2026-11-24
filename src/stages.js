@@ -62,6 +62,57 @@ const HAND_MAPS = [
     '############'] },
 ];
 
+// The PC version's teaching stages (24 wide). Same lessons, same climb to the gold as on the
+// phone, but the extra width holds a second, smaller go at the lesson instead of a long empty
+// walk. (Until 24 Nov 2026 they were the phone maps with 12 empty columns added.)
+const WIDE_EMPTY = '........................';
+const wideTop = (n) => Array(n).fill(WIDE_EMPTY);
+const WIDE_HAND_MAPS = [
+  // 1. Fill the hole - twice.
+  { gentle: true, rows: [...wideTop(12),
+    '.......................E',
+    '......................##',
+    'R...*..*......*....*.###',
+    '######..#######..#######',
+    '######*.#######.*#######',
+    '########################'] },
+  // 2. A low wall first, then the real one.
+  { gentle: true, rows: [...wideTop(12),
+    '...*.....*.....*.......E',
+    '....................####',
+    '........##..........####',
+    'R...*...##.....*....####',
+    '########################',
+    '########################'] },
+  // 3. Two pillars on the way to the tower.
+  { gentle: true, rows: [...wideTop(9),
+    '......................*E',
+    '......................##',
+    '......................##',
+    '.............*........##',
+    '.......*.....#........##',
+    '.......#.....#........##',
+    'R...*..#.....#........##',
+    '########################',
+    '########################'] },
+  // 4. Poko heads the wrong way; on the way back there is a hole too.
+  { rows: [...wideTop(12),
+    '......................*E',
+    '......................##',
+    '..*.........L........###',
+    '#...#########..#########',
+    '#*..#########*.#########',
+    '########################'] },
+  // 5. Bombs clear blocks (never rock): a low stack, then the tall one.
+  { bombs: true, first: ['bomb'], rows: [...wideTop(12),
+    '.................*......',
+    '.......*.........BB....E',
+    '.......BB........BB...##',
+    'R...*..BB.....*..BB*.###',
+    '########################',
+    '########################'] },
+];
+
 // For the rest of the game and the tests.
 export const { shapeHardness, pieceWeights, climbMedian, climbOf, walksHome, planPath, checkpoints, timing, magmaSpeed } = v1;
 
@@ -97,8 +148,8 @@ export const HAND = HAND_MAPS.map((def, i) => ({ ...def, water: v1.magmaSpeed(de
  */
 export function getStage(n, { wide: isWide = false } = {}) {
   if (!isWide) return n <= HAND.length ? HAND[n - 1] : generateStage(n);
-  if (n <= HAND_MAPS.length) {
-    const def = wide.widenHand(HAND_MAPS[n - 1]);
+  if (n <= WIDE_HAND_MAPS.length) {
+    const def = WIDE_HAND_MAPS[n - 1];
     return { ...def, water: v1.magmaSpeed(def, n), weights: v1.pieceWeights(n) };
   }
   return isBridge(n) ? bridge(n, wide.W) : wide.generate(n);

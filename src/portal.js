@@ -19,9 +19,25 @@ export async function initPortal() {
   const s = sdk();
   if (!s) return;
   try {
-    await s.init();
+    // Never keep the game waiting long for the SDK: after 4 s it starts without it.
+    await Promise.race([s.init(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 4000))]);
     ready = s.environment !== 'disabled';
   } catch { ready = false; }
+}
+
+// ---- Saved progress ----
+// On CrazyGames: its SDK's data module (the same calls as localStorage; it keeps a guest's
+// progress and moves it to their CrazyGames account when they log in). Elsewhere: localStorage.
+const dataModule = () => (ready && ON_CRAZYGAMES ? sdk()?.data : null);
+export function storeGet(key) {
+  const d = dataModule();
+  if (d) { try { return d.getItem(key); } catch { /* fall back */ } }
+  return localStorage.getItem(key);
+}
+export function storeSet(key, value) {
+  const d = dataModule();
+  if (d) { try { d.setItem(key, value); return; } catch { /* fall back */ } }
+  localStorage.setItem(key, value);
 }
 
 /** Tell the portal whether the player is in active play right now (called every frame). */

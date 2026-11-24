@@ -165,24 +165,3 @@ export function generateWith(n, seed) {
     if (def) return { ...def, water: timing(def, n).every, weights: pieceWeights(n) };
   }
 }
-
-/**
- * One of the hand-drawn teaching stages (12 wide) made W wide: more of the ground Poko starts
- * on, added on his side, so the lesson (the hole, the wall...) is the same, just further away.
- */
-export function widenHand(def) {
-  const rows = def.rows;
-  const w = rows[0].length, extra = W - w;
-  if (extra <= 0) return def;
-  const startRow = rows.find((r) => r.includes('R') || r.includes('L'));
-  const right = startRow.includes('R');
-  const sx = startRow.indexOf(right ? 'R' : 'L');
-  // Copies of Poko's own column, put just ahead of him: a longer walk to the same lesson.
-  const at = right ? sx + 1 : sx;
-  const out = rows.map((r) => {
-    const c = r[sx];
-    const fill = c === 'R' || c === 'L' || c === '*' || c === 'E' ? '.' : c;
-    return r.slice(0, at) + fill.repeat(extra) + r.slice(at);
-  });
-  return { ...def, rows: out };
-}
