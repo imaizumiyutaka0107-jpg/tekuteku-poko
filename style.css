@@ -123,6 +123,16 @@ a { text-decoration: none; }
   gap: 10px; padding: 20px; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(3px); text-align: center;
 }
 .over[hidden] { display: none; }
+/* First stages, new players: one line on what to do, over the top of the board until the first block lands. */
+.coach-tip {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+  margin: 0; padding: 8px 14px; border-radius: 14px; background: rgba(20, 24, 40, 0.82); color: #fff; text-align: center;
+  display: flex; flex-direction: column; gap: 2px; pointer-events: none; animation: tip-in 0.4s both; transition: opacity 0.5s;
+}
+.coach-tip b { font-size: 17px; font-weight: 900; color: #ffd43b; }
+.coach-tip span { font-size: 13px; font-weight: 700; opacity: 0.9; }
+.coach-tip.gone { opacity: 0; }
+@keyframes tip-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 .over p { margin: 0; }
 .over-title { font-weight: 900; font-size: 22px; }
 .big-stars { font-size: 52px; letter-spacing: 6px; }

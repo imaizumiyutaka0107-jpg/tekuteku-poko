@@ -48,6 +48,7 @@ const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // on wider stages: 24 columns instead of 12. Decided when a stage starts.
 const PC_MQ = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px) and (min-height: 560px)');
 const wideStage = (n) => getStage(n, { wide: PC_MQ.matches });
+const MOUSE_MQ = matchMedia('(hover: hover) and (pointer: fine)');
 const plugin = (name) => window.Capacitor?.Plugins?.[name];
 // Browsers refuse to vibrate before the player has touched the page.
 let touched = false;
@@ -123,7 +124,12 @@ function route() {
   screen = null;
   const m = location.hash.match(/^#\/play\/(\d+)$/);
   const wk = location.hash.match(/^#\/weekly(?:\/(\d+))?$/);
-  const n = m ? Number(m[1]) : 0;
+  let n = m ? Number(m[1]) : 0;
+  // A first visit goes straight into stage 1: no title screen, no instructions to read.
+  if (!m && !wk && !load().started && unlocked() === 1 && !trial()) {
+    history.replaceState(null, '', '#/play/1');
+    n = 1;
+  }
   if (n >= 1 && n <= (trial() ? MAX_STAGE : unlocked())) screen = playStage(stageSpec(n));
   else if (wk && weeklyOpen()) screen = playStage(weeklySpec(wk[1] && trial() ? Number(wk[1]) : weekOf()));
   else showHome();
@@ -251,7 +257,10 @@ function weeklySpec(week) {
 function playStage(spec) {
   const { n } = spec;
   const weekly = spec.week !== undefined;
-  const rows = (list) => list.map(([k, v]) => `<li><kbd>${k}</kbd><span>${v}</span></li>`).join('');
+  // New players get a glowing "drop here" spot on the first three stages until they clear them.
+  const coach = !weekly && !trial() && n <= 3 && bestStars()[n] === undefined;
+  if (!weekly) save({ started: true });
+  const rows =(list) => list.map(([k, v]) => `<li><kbd>${k}</kbd><span>${v}</span></li>`).join('');
   app.innerHTML = `
     <canvas class="pc-backdrop" aria-hidden="true"></canvas>
     <aside class="pc-panel">
@@ -268,6 +277,7 @@ function playStage(spec) {
     </header>
     <div class="board-wrap">
       <canvas class="board" aria-label="${t('title')} · ${spec.title}"></canvas>
+      ${coach ? `<p class="coach-tip"><b>${t('coachTip')}</b><span>${t(MOUSE_MQ.matches ? 'coachMouse' : 'coachTouch')}</span></p>` : ''}
       <section class="over" hidden></section>
     </div>
     <div class="pad">
@@ -282,11 +292,13 @@ function playStage(spec) {
   const nextCtx = $('.next').getContext('2d');
   const timerEl = $('.timer');
 
-  let g, fx, time, paused, shownEnd, warned, panicking;
+  let g, fx, time, paused, shownEnd, warned, panicking, autoNext = null;
+  const stopAutoNext = () => { clearTimeout(autoNext); autoNext = null; };
   function start() {
+    stopAutoNext();
     g = makeGame(spec.def, spec.blocks?.());
     g.theme = themeOf(n, spec.week);
-    // The board's shape in the page follows the stage (12 × 18, or 24 × 18 on PC).
+    g.coach = coach;    // The board's shape in the page follows the stage (12 × 18, or 24 × 18 on PC).
     $('.board-wrap').style.setProperty('--cols', g.w);
     $('.board-wrap').style.setProperty('--rows', g.vh);
     fx = [];
@@ -493,9 +505,21 @@ function playStage(spec) {
         e.preventDefault();
         if (nx.dataset.busy) return;
         nx.dataset.busy = '1';
+        stopAutoNext();
         await betweenStages(n);
         location.hash = `#/play/${n + 1}`;
       };
+      // Straight on to the next stage after a short count, unless the player picks something else.
+      let left = 3;
+      const tick = () => {
+        if (!nx.isConnected || nx.dataset.busy) return;
+        if (left <= 0) { nx.click(); return; }
+        nx.textContent = t('nextIn', left);
+        left--;
+        autoNext = setTimeout(tick, 1000);
+      };
+      tick();
+      for (const b of el.querySelectorAll('.retry, a.ghost')) b.addEventListener('click', stopAutoNext);
     } else {
       // Once per try: watch a video to carry on from here (only when an ad is available).
       const offer = canRevive(g) && rewardedReady();
@@ -568,7 +592,7 @@ function playStage(spec) {
       for (const e of takeEvents(g)) {
         const type = typeof e === 'string' ? e : e.type;
         SOUNDS[type]?.();
-        if (type === 'lock') buzz(8);
+        if (type === 'lock') { buzz(8); $('.coach-tip')?.classList.add('gone'); }
         if (type === 'trip') buzz([25, 30, 50]);
         if (type === 'lost' && g.reason === 'crushed') { SOUNDS.boom(); buzz([40, 40, 40]); }
         if (type === 'boom') { fx.push({ type: 'boom', x: e.x, y: e.y, age: 0, life: 0.35 }); buzz([20, 30, 20]); }
@@ -600,13 +624,11 @@ function playStage(spec) {
   start();
   resize();
   requestAnimationFrame(loop);
-  if (n === 1 && !load().seenHelp) {
-    paused = true;
-    showHelp(app, () => { save({ seenHelp: true }); paused = false; last = performance.now(); acc = 0; });
-  }
+  // (Until Dec 2026 stage 1 opened with the help sheet; now the glowing spot teaches instead.)
 
   return () => {
     alive = false;
+    stopAutoNext();
     setPlaying(false);
     stopRepeat();
     ro.disconnect();

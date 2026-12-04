@@ -302,6 +302,33 @@ function walkerStep(g) {
   if (w.x === g.exit.x && w.y === g.exit.y) end(g, 'won');
 }
 
+/**
+ * For new players on the first stages: the cells where a block would help Poko next - the
+ * hole ahead of him, or the step in front of a wall too high for him to climb. [] if there is
+ * nothing to do yet (the way ahead is clear, or he can manage the next bit by himself).
+ */
+export function coachTarget(g) {
+  const w = g.walker;
+  if (g.status !== 'play' || w.act === 'fall') return [];
+  const solid = (x, y) => x < 0 || x >= g.w || y >= g.h || (y >= 0 && at(g, x, y) !== EMPTY);
+  for (let k = 1, x = w.x + w.dir; k <= 10 && x >= 0 && x < g.w; k++, x += w.dir) {
+    if (x === g.exit.x && w.y === g.exit.y) return [];
+    if (solid(x, w.y)) {
+      if (!solid(x, w.y - 1)) return []; // one row up: he climbs it himself
+      const sx = x - w.dir;
+      // A step only helps if he has headroom to climb onto it.
+      if (sx === w.x || solid(sx, w.y - 1) || solid(w.x, w.y - 1)) return [];
+      return [[sx, w.y]];
+    }
+    if (!solid(x, w.y + 1)) {
+      const cells = [];
+      for (let y = w.y + 1; y < g.h && !solid(x, y) && cells.length < 4; y++) cells.push([x, y]);
+      return cells;
+    }
+  }
+  return [];
+}
+
 /** How long Poko's current move takes, for drawing him part-way through it. */
 export const walkerInterval = (g) => (g.walker.act === 'fall' ? FALL : WALK);
 

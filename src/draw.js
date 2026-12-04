@@ -1,6 +1,6 @@
 // Drawing the stage: rock, blocks, the falling piece and where it will land, Poko, the gold,
 // stars and the water. Everything is in board units: one cell is CELL wide.
-import { W, H, ROCK, BLOCK, at, pieceCells, dropDistance, landsOnWalker, crushGap, walkerInterval, waterTop, viewTop, START_DELAY, SHAPES, PIECE_COLOR, TRIP } from './game.js';
+import { W, H, ROCK, BLOCK, at, pieceCells, dropDistance, landsOnWalker, crushGap, walkerInterval, waterTop, viewTop, START_DELAY, SHAPES, PIECE_COLOR, TRIP, coachTarget } from './game.js';
 import { realBackground, realTerrain, realCrate, realStone, realLava } from './real.js';
 
 export const CELL = 40;
@@ -1142,6 +1142,40 @@ export function drawBoard(ctx, g, t, colors, fx) {
     const pulse = 1 + Math.sin(t * 4 + s.x) * 0.08;
     const sx = s.x * CELL + CELL / 2, sy = s.y * CELL + CELL / 2 + Math.sin(t * 3 + s.y) * 2;
     if (real) drawGoldStar(ctx, sx, sy, 13 * pulse, t + s.x); else drawStar(ctx, sx, sy, 13 * pulse);
+  }
+
+  // For new players: where a block would help Poko next, glowing, with a bouncing arrow.
+  if (g.coach && g.status === 'play') {
+    const cells = coachTarget(g);
+    if (cells.length) {
+      const glow = 0.35 + 0.25 * Math.sin(t * 6);
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 214, 64, ${glow})`;
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 3;
+      for (const [x, y] of cells) {
+        roundRect(ctx, x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4, 8);
+        ctx.fill();
+        ctx.stroke();
+      }
+      const [ax, ay] = cells[0];
+      const cx = ax * CELL + CELL / 2, top = ay * CELL - 8 - Math.abs(Math.sin(t * 5)) * 10;
+      ctx.fillStyle = '#ffd43b';
+      ctx.strokeStyle = 'rgba(40, 30, 0, 0.75)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, top);
+      ctx.lineTo(cx - 13, top - 15);
+      ctx.lineTo(cx - 5, top - 15);
+      ctx.lineTo(cx - 5, top - 30);
+      ctx.lineTo(cx + 5, top - 30);
+      ctx.lineTo(cx + 5, top - 15);
+      ctx.lineTo(cx + 13, top - 15);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // The falling piece and its landing spot.
